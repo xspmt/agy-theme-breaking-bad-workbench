@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="portalGlow" cx="50%" cy="55%" r="48%">
+      <stop offset="0%" stop-color="#a3e635" stop-opacity="0.95"/>
+      <stop offset="55%" stop-color="#38bdf8" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#0e1518" stop-opacity="1"/>
+    </radialGradient>
+    <linearGradient id="flaskLiquid" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#a3e635"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="24" width="208" height="208" rx="44" fill="url(#portalGlow)" stroke="#11181c" stroke-width="8"/>
+  <ellipse cx="128" cy="136" rx="76" ry="70" fill="none" stroke="#a3e635" stroke-width="6" stroke-dasharray="18 10" opacity="0.7"/>
+  <ellipse cx="128" cy="136" rx="56" ry="52" fill="none" stroke="#facc15" stroke-width="4" stroke-dasharray="12 8" opacity="0.65"/>
+  <path d="M106 58 L150 58 L148 106 L192 186 C197 195 190 206 180 206 L76 206 C66 206 59 195 64 186 L108 106 Z"
+        fill="#e6f7fc" fill-opacity="0.22" stroke="#11181c" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M88 144 C105 135 124 152 142 142 C154 136 164 140 170 146 L190 185 C194 193 188 202 179 202 L77 202 C68 202 62 193 66 185 Z"
+        fill="url(#flaskLiquid)" stroke="#11181c" stroke-width="6" stroke-linejoin="round"/>
+  <rect x="98" y="48" width="60" height="14" rx="7" fill="#facc15" stroke="#11181c" stroke-width="6"/>
+  <path d="M114 78 L113 108 L80 176" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.7"/>
+  <circle cx="110" cy="176" r="9" fill="#e0f9ff" stroke="#11181c" stroke-width="4"/>
+  <circle cx="146" cy="168" r="7" fill="#d9f99d" stroke="#11181c" stroke-width="4"/>
+  <circle cx="130" cy="186" r="5" fill="#ffffff" stroke="#11181c" stroke-width="3"/>
+  <circle cx="126" cy="122" r="7" fill="#a3e635" stroke="#11181c" stroke-width="4"/>
+  <circle cx="136" cy="92" r="5" fill="#38bdf8" stroke="#11181c" stroke-width="3.5"/>
+  <polygon points="184,158 204,174 196,204 172,196" fill="#38bdf8" stroke="#11181c" stroke-width="5" stroke-linejoin="round"/>
+  <polygon points="184,158 195,180 172,196" fill="#bae6fd" opacity="0.6"/>
+</svg>

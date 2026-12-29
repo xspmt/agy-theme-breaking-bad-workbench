@@ -1,0 +1,57 @@
+{
+  "id": "heisenberg-workbench-light",
+  "label": "Heisenberg Workbench",
+  "mode": "light",
+  "seeds": {
+    "background": "#f2efe2",
+    "foreground": "#132126",
+    "primary": "#0369a1",
+    "primaryForeground": "#f8fdff",
+    "codeForeground": "#3f6b06",
+    "sidebar": "#e9e4d4",
+    "card": "#fcfaf4",
+    "homeGlow": "#0284c724",
+    "border": "#1321261f",
+    "cardBorder": "#0369a133",
+    "link": "#0369a1",
+    "success": "#3f7a08",
+    "warning": "#9a5b04",
+    "error": "#be123c",
+    "sidebarStrong": "#dfd8c5",
+    "cardStrong": "#ffffff",
+    "borderStrong": "#13212645",
+    "cardBorderStrong": "#0369a166"
+  },
+  "syntax": {
+    "comment": "#566a73",
+    "punctuation": "#465b64",
+    "property": "#0270a8",
+    "deleted": "#be123c",
+    "inserted": "#3f7a08",
+    "tag": "#0369a1",
+    "constant": "#b45309",
+    "number": "#c2410c",
+    "string": "#3f6b06",
+    "attrName": "#9a5b04",
+    "builtin": "#0f766e",
+    "operator": "#33505c",
+    "variable": "#132126",
+    "attrValue": "#4d7c0f",
+    "keyword": "#9a5b04",
+    "function": "#0369a1",
+    "className": "#0f766e",
+    "regex": "#a21caf"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/home-light.webp",
+      "rendering": "pixelated",
+      "opacity": 1
+    },
+    "chat": {
+      "src": "assets/chat-light.webp",
+      "rendering": "pixelated",
+      "opacity": 1
+    }
+  }
+}
