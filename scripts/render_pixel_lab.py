@@ -42,7 +42,7 @@ PALETTES = {
         "metal_lo": (68, 82, 88),
         "wood": (122, 88, 56),
         "wood_lo": (84, 58, 36),
-        # Breaking Bad × Rick & Morty signature neon colors
+        # Breaking Bad signature lab neon colors
         "blue_dark": (14, 116, 178),
         "blue_mid": (38, 182, 246),
         "blue_hi": (125, 228, 255),
@@ -247,7 +247,7 @@ def draw_room_and_bench(img, draw, p, bench_y, is_home=False):
 # ---------------------------------------------------------------------------
 def draw_walt(img, draw, p, x, bench_y, frame, phase):
     """
-    Compact Rick & Morty × Breaking Bad pixel-art Walter White (~34px tall).
+    Compact Breaking Bad pixel-art Walter White (~34px tall).
     Anchored at center-x = x, standing behind bench_y.
     phase: 'work' (frames 0..31) or 'proud' (frames 32..47)
     """
@@ -281,7 +281,7 @@ def draw_walt(img, draw, p, x, bench_y, frame, phase):
     rect(draw, x + 3, by + 5, 2, 3, p["metal"])  # right filter pod
     px(img, x, by + 5, p["metal_hi"])
 
-    # --- Bald Head (Rounded Heisenberg silhouette + Rick & Morty eyes) ---
+    # --- Bald Head (Rounded Heisenberg silhouette) ---
     # Rounded dome outline (12px wide x 15px tall, rounded corners!)
     rect(draw, x - 4, hy, 8, 1, ink)
     rect(draw, x - 5, hy + 1, 10, 1, ink)
@@ -312,7 +312,7 @@ def draw_walt(img, draw, p, x, bench_y, frame, phase):
         draw.line([(x - 5, hy + 5), (x - 2, hy + 5)], fill=p["beard"])
         draw.line([(x + 1, hy + 4), (x + 4, hy + 5)], fill=p["beard"])
 
-    # --- Rectangular Heisenberg Glasses + Rick & Morty Eyes ---
+    # --- Rectangular Heisenberg Glasses & Eyes ---
     # Frames
     rect(draw, x - 5, hy + 6, 5, 4, ink)
     rect(draw, x + 1, hy + 6, 5, 4, ink)
@@ -320,7 +320,7 @@ def draw_walt(img, draw, p, x, bench_y, frame, phase):
     # White oval lenses
     rect(draw, x - 4, hy + 7, 3, 2, p["white"])
     rect(draw, x + 2, hy + 7, 3, 2, p["white"])
-    # Tiny dot pupils (Rick & Morty signature!)
+    # Crisp dot pupils
     if phase == "work":
         # Looking slightly left toward his flask/condenser!
         px(img, x - 4, hy + 8, ink)
@@ -510,7 +510,7 @@ def draw_left_lab_gear(img, draw, p, base_x, bench_y, frame, phase):
 # ---------------------------------------------------------------------------
 def draw_jesse(img, draw, p, x, bench_y, frame, phase):
     """
-    Compact Rick & Morty × Breaking Bad pixel-art Jesse Pinkman (~33px tall).
+    Compact Breaking Bad pixel-art Jesse Pinkman (~33px tall).
     """
     ink = p["ink"]
     if phase == "work":
@@ -532,7 +532,7 @@ def draw_jesse(img, draw, p, x, bench_y, frame, phase):
     rect(draw, x - 1, by + 1, 2, 3, p["white"] if not p["ambient_glow"] else p["metal_lo"])
     draw.line([(x, by + 5), (x, bench_y - 1)], fill=p["hazmat_lo"])
 
-    # --- Head + Rounded Knit Beanie (Rick & Morty Morty-style big oval eyes!) ---
+    # --- Head + Rounded Knit Beanie ---
     # Rounded knit beanie cap (top 6px)
     rect(draw, x - 4, hy, 8, 1, ink)
     rect(draw, x - 5, hy + 1, 10, 1, ink)
@@ -558,7 +558,7 @@ def draw_jesse(img, draw, p, x, bench_y, frame, phase):
     # Light chin stubble
     draw.line([(x - 3, hy + 14), (x + 2, hy + 14)], fill=p["skin_lo"])
 
-    # Big expressive Rick & Morty oval white eyes (3x3!)
+    # Expressive oval white eyes (3x3)
     rect(draw, x - 4, hy + 8, 3, 3, p["white"])
     rect(draw, x + 1, hy + 8, 3, 3, p["white"])
     # Tiny dot pupils
