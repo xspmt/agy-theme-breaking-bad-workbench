@@ -1,8 +1,8 @@
 {
   "name": "heisenberg-workbench",
   "displayName": "Heisenberg Workbench",
-  "description": "Animated pixel-art Breaking Bad workbench theme pair (Dark Superlab & Light New Mexico Lab) featuring Walter White and Jesse Pinkman cooking and celebrating growing blue crystal batches.",
-  "version": "1.1.0",
+  "description": "Animated pixel-art Breaking Bad workbench theme pair (Dark Superlab & Light New Mexico Lab) with real-time lifecycle hook sync (Thinking, Working, Error, Standby, 99.1% Done) and an embedded purity progress bar.",
+  "version": "1.2.0",
   "author": {
     "name": "xspmt",
     "url": "https://github.com/xspmt"

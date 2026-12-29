@@ -1,0 +1,49 @@
+{
+  "heisenberg-workbench-state": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python hooks/set_state.py session_start",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "python hooks/set_state.py pre_invocation",
+        "timeout": 5
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python hooks/set_state.py pre_tool",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python hooks/set_state.py post_tool",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python hooks/set_state.py stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

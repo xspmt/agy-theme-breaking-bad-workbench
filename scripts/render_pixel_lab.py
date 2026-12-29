@@ -10,8 +10,6 @@ ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 PREVIEWS_DIR.mkdir(parents=True, exist_ok=True)
 
 W, H = 480, 270
-NUM_FRAMES = 48
-FRAME_MS = 250  # 48 * 250ms = 12s smooth retro pixel loop
 
 # ---------------------------------------------------------------------------
 # Palettes (Dark Superlab vs Light New Mexico Sunlit Lab)
@@ -28,11 +26,11 @@ PALETTES = {
         "bench_top": (78, 96, 102),
         "bench_top_hi": (106, 126, 134),
         "bench_top_lo": (56, 72, 78),
-        "bench_front": (46, 60, 66),
-        "bench_front_hi": (66, 82, 90),
-        "bench_cab": (28, 40, 44),
-        "bench_cab_lo": (18, 28, 31),
-        "bench_cab_hi": (40, 54, 60),
+        "bench_front": (42, 56, 62),
+        "bench_front_hi": (64, 80, 88),
+        "bench_cab": (26, 38, 42),
+        "bench_cab_lo": (16, 26, 29),
+        "bench_cab_hi": (38, 52, 58),
         "ink": (12, 16, 18),
         "glass": (160, 220, 235),
         "glass_hi": (235, 250, 255),
@@ -42,7 +40,6 @@ PALETTES = {
         "metal_lo": (68, 82, 88),
         "wood": (122, 88, 56),
         "wood_lo": (84, 58, 36),
-        # Breaking Bad signature lab neon colors
         "blue_dark": (14, 116, 178),
         "blue_mid": (38, 182, 246),
         "blue_hi": (125, 228, 255),
@@ -69,6 +66,13 @@ PALETTES = {
         "flame_out": (56, 189, 248),
         "flame_in": (224, 248, 255),
         "gold": (250, 204, 21),
+        "err": (251, 113, 133),
+        "err_dark": (180, 42, 68),
+        "smoke": (132, 112, 148),
+        "smoke_hi": (176, 158, 190),
+        "smoke_lo": (82, 68, 96),
+        "bar_bg": (16, 26, 30),
+        "bar_text": (220, 242, 248),
         "ambient_glow": True,
     },
     "light": {
@@ -82,8 +86,8 @@ PALETTES = {
         "bench_top": (226, 222, 208),
         "bench_top_hi": (242, 238, 226),
         "bench_top_lo": (196, 191, 176),
-        "bench_front": (198, 192, 176),
-        "bench_front_hi": (216, 210, 195),
+        "bench_front": (194, 188, 172),
+        "bench_front_hi": (214, 208, 192),
         "bench_cab": (212, 206, 188),
         "bench_cab_lo": (180, 174, 156),
         "bench_cab_hi": (228, 222, 205),
@@ -121,9 +125,38 @@ PALETTES = {
         "white": (252, 252, 252),
         "flame_out": (38, 168, 236),
         "flame_in": (240, 250, 255),
-        "gold": (234, 179, 8),
+        "gold": (218, 158, 4),
+        "err": (210, 38, 68),
+        "err_dark": (146, 22, 46),
+        "smoke": (124, 112, 134),
+        "smoke_hi": (166, 156, 174),
+        "smoke_lo": (84, 74, 94),
+        "bar_bg": (234, 230, 216),
+        "bar_text": (28, 40, 46),
         "ambient_glow": False,
     },
+}
+
+# Crisp 3x5 pixel bitmap font for purity readout (e.g. "99.1%", "ERR!", "OFF")
+FONT_3X5 = {
+    "0": ["111", "101", "101", "101", "111"],
+    "1": ["010", "110", "010", "010", "111"],
+    "2": ["111", "001", "111", "100", "111"],
+    "3": ["111", "001", "111", "001", "111"],
+    "4": ["101", "101", "111", "001", "001"],
+    "5": ["111", "100", "111", "001", "111"],
+    "6": ["111", "100", "111", "101", "111"],
+    "7": ["111", "001", "001", "010", "010"],
+    "8": ["111", "101", "111", "101", "111"],
+    "9": ["111", "101", "111", "001", "111"],
+    ".": ["0", "0", "0", "0", "1"],
+    "%": ["101", "001", "010", "100", "101"],
+    "E": ["111", "100", "110", "100", "111"],
+    "R": ["110", "101", "110", "101", "101"],
+    "O": ["111", "101", "101", "101", "111"],
+    "F": ["111", "100", "110", "100", "100"],
+    "!": ["1", "1", "1", "0", "1"],
+    " ": ["0", "0", "0", "0", "0"],
 }
 
 
@@ -147,8 +180,19 @@ def rect(draw, x, y, w, h, fill, outline=None):
     draw.rectangle([x, y, x + w - 1, y + h - 1], fill=fill, outline=outline)
 
 
+def draw_pixel_text(img, x, y, text, col):
+    cx = x
+    for ch in text:
+        glyph = FONT_3X5.get(ch, FONT_3X5[" "])
+        gw = len(glyph[0])
+        for ry, row in enumerate(glyph):
+            for rx, bit in enumerate(row):
+                if bit == "1":
+                    px(img, cx + rx, y + ry, col)
+        cx += gw + 1
+
+
 def draw_sparkle(img, cx, cy, col, size=1, phase=0):
-    """Crisp pixel-art star sparkle."""
     if phase == 0:
         px(img, cx, cy, col)
     elif phase == 1:
@@ -162,6 +206,20 @@ def draw_sparkle(img, cx, cy, col, size=1, phase=0):
             px(img, cx + d, cy, col)
             px(img, cx, cy - d, col)
             px(img, cx, cy + d, col)
+
+
+def draw_smoke_puff(img, draw, p, cx, cy, r):
+    """Crisp cartoon pixel smoke cloud for error state."""
+    for y in range(cy - r, cy + r + 1):
+        for x in range(cx - r, cx + r + 1):
+            d2 = (x - cx) ** 2 + (y - cy) ** 2
+            if d2 <= r * r:
+                if d2 >= (r - 1) ** 2:
+                    px(img, x, y, p["smoke_lo"])
+                elif y < cy and x < cx:
+                    px(img, x, y, p["smoke_hi"])
+                else:
+                    px(img, x, y, p["smoke"])
 
 
 def draw_soft_glow(img, cx, cy, radius, col, max_alpha):
@@ -178,159 +236,234 @@ def draw_soft_glow(img, cx, cy, radius, col, max_alpha):
 
 
 # ---------------------------------------------------------------------------
-# Background + Continuous Workbench
+# Background + Continuous Workbench + Embedded Purity Progress Gauge
 # ---------------------------------------------------------------------------
 def draw_room_and_bench(img, draw, p, bench_y, is_home=False):
-    # Base wall
     rect(draw, 0, 0, W, bench_y, p["wall"])
 
-    # Subtle outer-corner architectural details (strictly outside x=96..384 text area!)
     if not is_home:
-        # Very subtle lab pipes tucked in top-left (x=0..46) & top-right (x=434..480)
-        # Left vertical vent pipe
         rect(draw, 10, 0, 8, 22, p["pipe"])
         rect(draw, 12, 0, 2, 22, p["pipe_hi"])
         rect(draw, 17, 0, 1, 22, p["pipe_lo"])
         rect(draw, 8, 22, 12, 3, p["pipe_lo"])
         rect(draw, 10, 22, 8, 2, p["pipe_hi"])
-        # Right overhead pipe
         rect(draw, 444, 8, 36, 5, p["pipe"])
         rect(draw, 444, 9, 36, 1, p["pipe_hi"])
         rect(draw, 444, 12, 36, 1, p["pipe_lo"])
         rect(draw, 456, 0, 3, 9, p["pipe_lo"])
     else:
-        # Home mode: subtle tiled steel lab wall joints behind upper bench
         for y_line in [24, 62, 100]:
             if y_line < bench_y - 10:
                 draw.line([(0, y_line), (W, y_line)], fill=p["wall_line"])
         for x_line in [48, 108, 372, 432]:
             draw.line([(x_line, 0), (x_line, bench_y)], fill=p["wall_line"])
-        # Subtle lab exhaust hood & ceiling lights on left & right sides
         rect(draw, 22, 0, 56, 10, p["pipe_lo"])
         rect(draw, 26, 10, 48, 3, p["blue_hi"] if p["ambient_glow"] else p["wall_hi"])
         rect(draw, 402, 0, 56, 10, p["pipe_lo"])
         rect(draw, 406, 10, 48, 3, p["green_hi"] if p["ambient_glow"] else p["wall_hi"])
 
-    # Continuous Stainless-Steel / Lab Workbench Counter (zero vertical boundary lines!)
-    # Back splash trim
+    # Workbench tabletop (19px deep)
     rect(draw, 0, bench_y - 2, W, 2, p["ink"])
     rect(draw, 0, bench_y, W, 1, p["bench_top_hi"])
-    # Tabletop surface (20px deep)
-    rect(draw, 0, bench_y + 1, W, 18, p["bench_top"])
-    rect(draw, 0, bench_y + 16, W, 3, p["bench_top_lo"])
-    # Subtle specular horizontal sheen on tabletop
+    rect(draw, 0, bench_y + 1, W, 17, p["bench_top"])
+    rect(draw, 0, bench_y + 16, W, 2, p["bench_top_lo"])
     draw.line([(16, bench_y + 4), (120, bench_y + 4)], fill=p["bench_top_hi"])
     draw.line([(180, bench_y + 4), (300, bench_y + 4)], fill=p["bench_top_hi"])
     draw.line([(360, bench_y + 4), (464, bench_y + 4)], fill=p["bench_top_hi"])
-    # Front lip bevel
-    rect(draw, 0, bench_y + 19, W, 1, p["ink"])
-    rect(draw, 0, bench_y + 20, W, 2, p["bench_front_hi"])
-    rect(draw, 0, bench_y + 22, W, 4, p["bench_front"])
-    rect(draw, 0, bench_y + 26, W, 1, p["ink"])
-    # Lower cabinet & drawers extending cleanly to bottom
-    cab_y = bench_y + 27
+
+    # Front lip bezel (11px tall so the pixel Purity Progress Gauge fits cleanly inside!)
+    rect(draw, 0, bench_y + 18, W, 1, p["ink"])
+    rect(draw, 0, bench_y + 19, W, 1, p["bench_front_hi"])
+    rect(draw, 0, bench_y + 20, W, 9, p["bench_front"])
+    rect(draw, 0, bench_y + 29, W, 1, p["ink"])
+
+    # Lower cabinet & drawers
+    cab_y = bench_y + 30
     if cab_y < H:
         rect(draw, 0, cab_y, W, H - cab_y, p["bench_cab"])
         rect(draw, 0, cab_y, W, 2, p["bench_cab_lo"])
-        # Subtle drawer seams on outer sides & center
         for dx in [26, 94, 160, 320, 386, 454]:
             draw.line([(dx, cab_y + 2), (dx, H)], fill=p["bench_cab_lo"])
-        # Subtle stainless drawer handles
         for hx in [52, 120, 232, 344, 412]:
             if cab_y + 10 < H:
                 rect(draw, hx, cab_y + 8, 16, 2, p["metal_lo"])
                 rect(draw, hx + 1, cab_y + 7, 14, 1, p["metal_hi"])
 
 
-# ---------------------------------------------------------------------------
-# Walter White Pixel Sprite (Left side, strictly inside x=54..88)
-# ---------------------------------------------------------------------------
-def draw_walt(img, draw, p, x, bench_y, frame, phase):
+def draw_purity_bar(img, draw, p, bench_y, phase, pct, frame):
     """
-    Compact Breaking Bad pixel-art Walter White (~34px tall).
-    Anchored at center-x = x, standing behind bench_y.
-    phase: 'work' (frames 0..31) or 'proud' (frames 32..47)
+    Embedded pixel-art Laboratory Purity / Synthesis Progress Bar inside the workbench bezel!
+    Sits at y = bench_y + 20 .. bench_y + 28 (completely below text, right above composer!).
     """
     ink = p["ink"]
-    # Subtle breathing / nodding offset
+    by = bench_y + 20
+    # Center panel housing: x = 176 .. 304 (128px wide, 9px tall)
+    rect(draw, 176, by, 128, 9, ink)
+    rect(draw, 177, by + 1, 126, 7, p["bar_bg"])
+
+    # Status LED dot on far left of panel
+    led_x, led_y = 180, by + 3
+    if phase == "work":
+        led_col = p["green_hi"] if (frame % 2 == 0) else p["green_mid"]
+    elif phase == "think":
+        led_col = p["blue_hi"] if (frame % 4 < 2) else p["blue_mid"]
+    elif phase == "error":
+        led_col = p["err"] if (frame % 2 == 0) else p["err_dark"]
+    elif phase == "canceled":
+        led_col = p["metal_lo"]
+    else:  # done
+        led_col = p["gold"] if (frame % 4 < 2) else p["blue_hi"]
+    rect(draw, led_x, led_y, 3, 3, led_col)
+
+    # Progress tube: x = 186 .. 268 (82px outer, 80px inner fillable)
+    tx, ty, tw = 186, by + 2, 82
+    rect(draw, tx, ty, tw, 5, ink)
+    rect(draw, tx + 1, ty + 1, tw - 2, 3, p["bench_cab_lo"] if p["ambient_glow"] else p["wall_lo"])
+
+    inner_w = tw - 2  # 80px
+    fill_w = max(0, min(inner_w, int(round(inner_w * pct / 100.0))))
+
+    if fill_w > 0:
+        for i in range(fill_w):
+            if phase == "error":
+                c_mid = p["err"]
+                c_hi = p["gold"] if ((i + frame * 2) % 8 < 2) else p["err"]
+                c_lo = p["err_dark"]
+            elif phase == "canceled":
+                c_mid = p["metal"]
+                c_hi = p["metal_hi"]
+                c_lo = p["metal_lo"]
+            elif phase == "done":
+                # Shimmering 99.1% crystal-blue + gold highlight wave!
+                wave = (i - frame * 3) % 16
+                c_hi = p["blue_spark"] if wave < 3 else (p["gold"] if wave == 3 else p["blue_hi"])
+                c_mid = p["blue_hi"] if wave < 3 else p["blue_mid"]
+                c_lo = p["blue_dark"]
+            elif phase == "work":
+                # Active flowing cyan -> acid-green synthesis pulse!
+                wave = (i - frame * 4) % 12
+                c_hi = p["green_hi"] if wave < 3 else p["blue_hi"]
+                c_mid = p["green_mid"] if wave < 3 else p["blue_mid"]
+                c_lo = p["blue_dark"]
+            else:  # think
+                # Calm breathing Heisenberg blue pulse
+                wave = (i - frame * 2) % 16
+                c_hi = p["blue_spark"] if wave < 2 else p["blue_hi"]
+                c_mid = p["blue_mid"]
+                c_lo = p["blue_dark"]
+            px(img, tx + 1 + i, ty + 1, c_hi)
+            px(img, tx + 1 + i, ty + 2, c_mid)
+            px(img, tx + 1 + i, ty + 3, c_lo)
+
+    # Graduated tick marks every 16px along top edge of tube
+    for tick in range(16, inner_w, 16):
+        px(img, tx + 1 + tick, ty + 1, ink)
+
+    # Right numeric readout (x = 272 .. 300)
+    if phase == "done":
+        label = "99.1%"
+        tcol = p["gold"] if (frame % 4 < 2) else p["blue_hi"]
+        if not p["ambient_glow"]:
+            tcol = p["blue_dark"] if (frame % 4 < 2) else p["gold"]
+    elif phase == "error":
+        label = "ERR!"
+        tcol = p["err"]
+    elif phase == "canceled":
+        label = "OFF"
+        tcol = p["metal_lo"]
+    else:
+        label = f"{int(pct)}%"
+        tcol = p["bar_text"]
+    draw_pixel_text(img, 272, by + 2, label, tcol)
+
+
+# ---------------------------------------------------------------------------
+# Walter White Pixel Sprite (Left side, x=56..88)
+# Phases: 'think', 'work', 'error', 'canceled', 'done'
+# ---------------------------------------------------------------------------
+def draw_walt(img, draw, p, x, bench_y, frame, phase):
+    ink = p["ink"]
     if phase == "work":
         bob = 1 if (frame % 4) in (1, 2) else 0
+    elif phase == "done":
+        bob = -1 if (frame % 6) in (1, 2) else 0
+    elif phase == "error":
+        bob = 1 if (frame % 2 == 0) else 0
     else:
-        # Proud nod during celebration
-        bob = -1 if ((frame - 32) % 6) in (1, 2) else 0
+        bob = 0
 
-    hy = bench_y - 34 + bob  # Top of head (~y = bench_y - 34)
-    by = bench_y - 17        # Shoulders / torso stays anchored at bench
+    hy = bench_y - 34 + bob
+    by = bench_y - 17
 
-    # --- Torso (Yellow Hazmat Suit) ---
-    # Outline
+    # Torso (Yellow Hazmat Suit)
     rect(draw, x - 8, by, 16, 17, ink)
     rect(draw, x - 7, by + 1, 14, 16, p["hazmat"])
-    # Suit shading folds & collar
     rect(draw, x - 7, by + 1, 3, 16, p["hazmat_hi"])
     rect(draw, x + 4, by + 2, 3, 15, p["hazmat_lo"])
-    # Hood rim behind neck
     rect(draw, x - 8, by - 1, 16, 3, ink)
     rect(draw, x - 7, by, 14, 2, p["hazmat_lo"])
-    # Center zipper line
     draw.line([(x, by + 3), (x, bench_y - 1)], fill=p["hazmat_lo"])
-    # Dark gray respirator mask hanging on chest!
+    # Respirator on chest
     rect(draw, x - 4, by + 3, 9, 5, ink)
     rect(draw, x - 3, by + 4, 7, 3, p["metal_lo"])
-    rect(draw, x - 4, by + 5, 2, 3, p["metal"])  # left filter pod
-    rect(draw, x + 3, by + 5, 2, 3, p["metal"])  # right filter pod
+    rect(draw, x - 4, by + 5, 2, 3, p["metal"])
+    rect(draw, x + 3, by + 5, 2, 3, p["metal"])
     px(img, x, by + 5, p["metal_hi"])
 
-    # --- Bald Head (Rounded Heisenberg silhouette) ---
-    # Rounded dome outline (12px wide x 15px tall, rounded corners!)
+    # Rounded Bald Head
     rect(draw, x - 4, hy, 8, 1, ink)
     rect(draw, x - 5, hy + 1, 10, 1, ink)
     rect(draw, x - 6, hy + 2, 12, 11, ink)
     rect(draw, x - 5, hy + 13, 10, 2, ink)
     rect(draw, x - 4, hy + 15, 8, 1, ink)
-    # Skin fill
     rect(draw, x - 4, hy + 1, 8, 1, p["skin"])
     rect(draw, x - 5, hy + 2, 10, 11, p["skin"])
     rect(draw, x - 4, hy + 13, 8, 2, p["skin"])
-    # Bald head specular shine + shading
     rect(draw, x - 4, hy + 2, 3, 2, p["skin_hi"])
     px(img, x - 3, hy + 1, p["skin_hi"])
     rect(draw, x + 3, hy + 2, 2, 10, p["skin_lo"])
-    # Ears
     rect(draw, x - 7, hy + 7, 2, 3, ink)
     px(img, x - 6, hy + 8, p["skin"])
     rect(draw, x + 5, hy + 7, 2, 3, ink)
     px(img, x + 5, hy + 8, p["skin_lo"])
 
-    # --- Eyebrows ---
-    if phase == "work":
-        # Focused furrowed brow
+    # Eyebrows
+    if phase in ("work", "error"):
         draw.line([(x - 5, hy + 5), (x - 2, hy + 6)], fill=p["beard"])
         draw.line([(x + 1, hy + 6), (x + 4, hy + 5)], fill=p["beard"])
-    else:
-        # Confident raised eyebrow!
+    elif phase == "think":
+        # One eyebrow raised thoughtfully!
+        draw.line([(x - 5, hy + 5), (x - 2, hy + 5)], fill=p["beard"])
+        draw.line([(x + 1, hy + 4), (x + 4, hy + 4)], fill=p["beard"])
+    elif phase == "done":
         draw.line([(x - 5, hy + 5), (x - 2, hy + 5)], fill=p["beard"])
         draw.line([(x + 1, hy + 4), (x + 4, hy + 5)], fill=p["beard"])
+    else:
+        draw.line([(x - 5, hy + 5), (x - 2, hy + 5)], fill=p["beard"])
+        draw.line([(x + 1, hy + 5), (x + 4, hy + 5)], fill=p["beard"])
 
-    # --- Rectangular Heisenberg Glasses & Eyes ---
-    # Frames
+    # Rectangular Glasses + Eyes
     rect(draw, x - 5, hy + 6, 5, 4, ink)
     rect(draw, x + 1, hy + 6, 5, 4, ink)
-    px(img, x, hy + 7, ink)  # bridge
-    # White oval lenses
+    px(img, x, hy + 7, ink)
     rect(draw, x - 4, hy + 7, 3, 2, p["white"])
     rect(draw, x + 2, hy + 7, 3, 2, p["white"])
-    # Crisp dot pupils
+
     if phase == "work":
-        # Looking slightly left toward his flask/condenser!
         px(img, x - 4, hy + 8, ink)
         px(img, x + 2, hy + 8, ink)
-    else:
-        # Looking proudly forward/toward the crystal trays!
+    elif phase == "think":
+        # Eyes glance up thoughtfully!
+        px(img, x - 3, hy + 7, ink)
+        px(img, x + 3, hy + 7, ink)
+    elif phase == "error":
+        # Wide startled eyes looking left at smoking flask!
+        px(img, x - 4, hy + 7, ink)
+        px(img, x + 2, hy + 7, ink)
+    elif phase == "done":
         px(img, x - 2, hy + 7, ink)
         px(img, x + 4, hy + 7, ink)
-        # Anime/cartoon glasses white glint sweep!
-        glint = (frame - 32) % 8
+        glint = frame % 6
         if glint == 2:
             px(img, x - 4, hy + 7, p["blue_hi"])
             px(img, x - 3, hy + 8, p["white"])
@@ -340,79 +473,105 @@ def draw_walt(img, draw, p, x, bench_y, frame, phase):
             px(img, x - 2, hy + 8, p["blue_hi"])
             px(img, x + 3, hy + 7, p["white"])
             px(img, x + 4, hy + 8, p["blue_hi"])
-
-    # --- Iconic Goatee & Expression ---
-    rect(draw, x - 3, hy + 11, 7, 4, p["beard"])
-    px(img, x - 2, hy + 12, p["skin"])  # mouth cutout
-    px(img, x - 1, hy + 12, p["skin"])
-    px(img, x, hy + 12, p["skin"])
-    px(img, x + 1, hy + 12, p["skin"])
-    if phase == "work":
-        # Serious straight mouth
-        draw.line([(x - 2, hy + 12), (x + 1, hy + 12)], fill=ink)
     else:
-        # Smug confident Heisenberg smirk!
+        px(img, x - 3, hy + 8, ink)
+        px(img, x + 3, hy + 8, ink)
+
+    # Goatee & Mouth
+    rect(draw, x - 3, hy + 11, 7, 4, p["beard"])
+    for mx in range(x - 2, x + 2):
+        px(img, mx, hy + 12, p["skin"])
+    if phase == "done":
         px(img, x - 2, hy + 12, ink)
         px(img, x - 1, hy + 12, p["white"])
         px(img, x, hy + 12, p["white"])
         px(img, x + 1, hy + 11, ink)
+    elif phase == "error":
+        rect(draw, x - 2, hy + 12, 4, 2, ink)
+    else:
+        draw.line([(x - 2, hy + 12), (x + 1, hy + 12)], fill=ink)
 
-    # --- Arms & Action ---
+    # Arms & Emotes by Phase
     if phase == "work":
-        # Left arm reaches left to pour glowing blue beaker into flask/condenser!
         tilt = frame % 4
         arm_y = by + 4 + (1 if tilt in (1, 2) else 0)
-        # Left arm extending left toward condenser
         rect(draw, x - 14, arm_y, 7, 4, ink)
         rect(draw, x - 13, arm_y + 1, 6, 2, p["hazmat"])
-        # Gloved hand holding small blue beaker
         rect(draw, x - 16, arm_y, 4, 4, ink)
         rect(draw, x - 15, arm_y + 1, 2, 2, p["glove_walt"])
-        # Small glowing blue beaker tilted
         bx = x - 20
         by_b = arm_y - 1 + (1 if tilt in (1, 2) else 0)
         rect(draw, bx, by_b, 5, 5, ink)
         rect(draw, bx + 1, by_b + 1, 3, 3, p["glass"])
         rect(draw, bx + 1, by_b + 2, 3, 2, p["blue_mid"])
         px(img, bx + 1, by_b + 2, p["blue_hi"])
-        # Pouring blue liquid stream on frames 1 & 2!
         if tilt in (1, 2):
             for dy in range(0, 6):
                 px(img, bx - 1, by_b + 4 + dy, p["blue_hi"] if dy % 2 == 0 else p["blue_mid"])
-        # Right arm working on bench
         rect(draw, x + 6, by + 5, 4, 7, ink)
         rect(draw, x + 7, by + 6, 2, 5, p["hazmat_lo"])
         rect(draw, x + 5, by + 11, 4, 4, ink)
         rect(draw, x + 6, by + 12, 2, 2, p["glove_walt"])
-    else:
-        # PROUD POSE: Arms crossed / hands on hips like a boss!
-        # Left elbow out on hip
+    elif phase == "think":
+        # Hand touching chin/glasses thoughtfully + animated "..." thinking bubble!
+        rect(draw, x - 10, by + 4, 4, 8, ink)
+        rect(draw, x - 9, by + 5, 2, 6, p["hazmat_hi"])
+        rect(draw, x - 9, by + 11, 4, 3, ink)
+        rect(draw, x - 8, by + 12, 2, 1, p["glove_walt"])
+        # Right hand raised to chin!
+        rect(draw, x + 5, by + 1, 4, 6, ink)
+        rect(draw, x + 6, by + 2, 2, 4, p["hazmat"])
+        rect(draw, x + 3, by - 2, 4, 4, ink)
+        rect(draw, x + 4, by - 1, 2, 2, p["glove_walt_hi"])
+        # Animated "..." thinking bubble above head!
+        ey = hy - 10
+        rect(draw, x - 5, ey, 11, 7, ink)
+        rect(draw, x - 4, ey + 1, 9, 5, p["white"])
+        px(img, x, ey + 7, ink)
+        px(img, x, ey + 6, p["white"])
+        active_dot = frame % 3
+        for di in range(3):
+            dc = p["blue_mid"] if di == active_dot else p["metal_lo"]
+            px(img, x - 3 + di * 3, ey + 3, dc)
+            px(img, x - 2 + di * 3, ey + 3, dc)
+    elif phase == "error":
+        # Hands out bracing / grimacing + "!" red warning bubble
+        rect(draw, x - 11, by + 3, 4, 7, ink)
+        rect(draw, x - 10, by + 4, 2, 5, p["hazmat_hi"])
+        rect(draw, x + 7, by + 3, 4, 7, ink)
+        rect(draw, x + 8, by + 4, 2, 5, p["hazmat_lo"])
+        ey = hy - 11 + (frame % 2)
+        rect(draw, x - 4, ey, 9, 8, ink)
+        rect(draw, x - 3, ey + 1, 7, 6, p["white"])
+        px(img, x, ey + 8, ink)
+        px(img, x, ey + 7, p["white"])
+        # Red "!" inside bubble
+        rect(draw, x, ey + 2, 1, 3, p["err"])
+        px(img, x, ey + 6, p["err"])
+    elif phase == "done":
+        # Smug proud boss pose holding up blue crystal!
         rect(draw, x - 11, by + 4, 4, 7, ink)
         rect(draw, x - 10, by + 5, 2, 5, p["hazmat_hi"])
         rect(draw, x - 8, by + 9, 4, 3, ink)
         rect(draw, x - 7, by + 10, 2, 1, p["glove_walt"])
-        # Right arm raised slightly holding a gleaming blue crystal chunk in triumph!
         lift_y = by + 1 + bob
         rect(draw, x + 6, lift_y + 2, 5, 5, ink)
         rect(draw, x + 7, lift_y + 3, 3, 3, p["hazmat"])
         rect(draw, x + 9, lift_y - 1, 4, 4, ink)
         rect(draw, x + 10, lift_y, 2, 2, p["glove_walt_hi"])
-        # Gleaming blue crystal held up!
         px(img, x + 11, lift_y - 3, p["blue_hi"])
         px(img, x + 10, lift_y - 2, p["blue_mid"])
         px(img, x + 11, lift_y - 2, p["blue_spark"])
         px(img, x + 12, lift_y - 2, p["blue_dark"])
-        # Proud gold/cyan sparkle & smug pixel crown/star emote above Walt!
-        sp_phase = (frame - 32) % 4
+        sp_phase = frame % 4
         if sp_phase in (0, 1):
             draw_sparkle(img, x + 8, hy + 2, p["gold"], size=1, phase=sp_phase)
-        # Cute floating pixel-art smug emote bubble (sparkling blue crystal icon!)
+        # Floating blue crystal emote bubble!
         ey = hy - 11 + (0 if (frame % 4) < 2 else 1)
         rect(draw, x - 4, ey, 9, 8, ink)
         rect(draw, x - 3, ey + 1, 7, 6, p["white"])
         px(img, x, ey + 8, ink)
         px(img, x, ey + 7, p["white"])
-        # Tiny blue crystal diamond inside bubble!
         px(img, x, ey + 2, p["blue_spark"])
         px(img, x - 1, ey + 3, p["blue_hi"])
         px(img, x, ey + 3, p["blue_mid"])
@@ -421,83 +580,87 @@ def draw_walt(img, draw, p, x, bench_y, frame, phase):
         px(img, x, ey + 4, p["blue_hi"])
         px(img, x + 1, ey + 4, p["blue_dark"])
         px(img, x, ey + 5, p["blue_dark"])
+    else:  # canceled / idle
+        rect(draw, x - 10, by + 4, 3, 10, ink)
+        rect(draw, x - 9, by + 5, 1, 8, p["hazmat_hi"])
+        rect(draw, x + 7, by + 4, 3, 10, ink)
+        rect(draw, x + 8, by + 5, 1, 8, p["hazmat_lo"])
 
 
 # ---------------------------------------------------------------------------
-# Left Lab Equipment (Coiled Condenser, Boiling Blue Flask, Bunsen Burner)
-# Strictly inside x=24..54
+# Left Lab Equipment (x=24..54)
 # ---------------------------------------------------------------------------
 def draw_left_lab_gear(img, draw, p, base_x, bench_y, frame, phase):
     ink = p["ink"]
-    # Retort stand rod & base
     rect(draw, base_x + 2, bench_y + 5, 16, 3, ink)
     rect(draw, base_x + 3, bench_y + 6, 14, 1, p["metal"])
     rect(draw, base_x + 5, bench_y - 34, 2, 40, ink)
     draw.line([(base_x + 5, bench_y - 34), (base_x + 5, bench_y + 5)], fill=p["metal_hi"])
 
-    # Coiled Glass Condenser clamped at x = base_x + 12
     cx = base_x + 12
     cy = bench_y - 30
-    # Clamp arm
     rect(draw, base_x + 6, cy + 6, 6, 2, p["metal_lo"])
     rect(draw, base_x + 6, cy + 16, 6, 2, p["metal_lo"])
-    # Outer glass cylinder
     rect(draw, cx, cy, 8, 22, ink)
     rect(draw, cx + 1, cy + 1, 6, 20, p["glass_edge"])
     rect(draw, cx + 2, cy + 1, 4, 20, p["glass"])
-    # Zigzag inner glass coil
     for i in range(6):
         yy = cy + 3 + i * 3
-        c_col = p["blue_hi"] if ((i + frame) % 3 == 0 and phase == "work") else p["blue_mid"]
+        active = phase == "work" and ((i + frame) % 2 == 0)
+        c_col = p["blue_hi"] if active else p["blue_mid"]
         draw.line([(cx + 2, yy), (cx + 5, yy + 1)], fill=c_col)
-    # Funnel on top of condenser
     draw.line([(cx + 1, cy - 3), (cx + 6, cy - 3)], fill=ink)
     draw.line([(cx + 2, cy - 2), (cx + 5, cy - 2)], fill=p["glass_hi"])
     draw.line([(cx + 3, cy - 1), (cx + 4, cy - 1)], fill=p["blue_mid"])
 
-    # Dripping blue droplet falling from condenser into boiling flask during work!
     if phase == "work":
         drop_y = bench_y - 7 + (frame % 3) * 2
         px(img, cx + 3, drop_y, p["blue_hi"])
         px(img, cx + 4, drop_y + 1, p["blue_mid"])
 
-    # Boiling Round-Bottom Blue Flask sitting on tripod over Bunsen burner (x = base_x + 18)
     fx = base_x + 14
     fy = bench_y - 4
-    if p["ambient_glow"]:
-        draw_soft_glow(img, fx + 6, fy + 4, 14, p["blue_mid"], 0.22)
-    # Tripod legs
+    if p["ambient_glow"] and phase != "canceled":
+        glow_col = p["err"] if phase == "error" else p["blue_mid"]
+        draw_soft_glow(img, fx + 6, fy + 4, 14, glow_col, 0.24 if phase == "work" else 0.16)
     draw.line([(fx + 1, bench_y + 5), (fx + 1, bench_y + 11)], fill=ink)
     draw.line([(fx + 11, bench_y + 5), (fx + 11, bench_y + 11)], fill=ink)
     rect(draw, fx, bench_y + 4, 13, 2, p["metal_lo"])
-    # Flask bulb
     rect(draw, fx + 4, fy - 4, 5, 5, ink)
     rect(draw, fx + 5, fy - 3, 3, 4, p["glass"])
     rect(draw, fx + 2, fy, 9, 8, ink)
     rect(draw, fx + 1, fy + 2, 11, 5, ink)
     rect(draw, fx + 2, fy + 1, 9, 6, p["glass"])
-    # Glowing blue liquid inside flask
-    liq_top = fy + 3 + (1 if (frame % 4) in (1, 3) and phase == "work" else 0)
-    rect(draw, fx + 2, liq_top, 9, fy + 7 - liq_top, p["blue_mid"])
-    rect(draw, fx + 3, liq_top, 6, 1, p["blue_hi"])
-    px(img, fx + 3, fy + 2, p["glass_hi"])  # specular highlight
-    # Animated bubbles inside boiling flask!
-    b_y = fy + 5 - (frame % 3)
-    px(img, fx + 5 + (frame % 2), b_y, p["blue_spark"])
-    # Floating steam / vapor pixels above flask neck
+    liq_top = fy + 3 + (1 if (frame % 2 == 0) and phase == "work" else 0)
+    liq_col = p["smoke"] if phase == "error" else p["blue_mid"]
+    rect(draw, fx + 2, liq_top, 9, fy + 7 - liq_top, liq_col)
+    rect(draw, fx + 3, liq_top, 6, 1, p["smoke_hi"] if phase == "error" else p["blue_hi"])
+    px(img, fx + 3, fy + 2, p["glass_hi"])
+    if phase in ("work", "think"):
+        b_y = fy + 5 - (frame % 3)
+        px(img, fx + 5 + (frame % 2), b_y, p["blue_spark"])
     if phase == "work":
         v1 = (frame * 2) % 8
-        blend_px(img, fx + 6 + (frame % 2), fy - 5 - v1, p["blue_hi"], 0.55)
-        blend_px(img, fx + 5, fy - 7 - ((v1 + 4) % 8), p["glass_hi"], 0.4)
+        blend_px(img, fx + 6 + (frame % 2), fy - 5 - v1, p["blue_hi"], 0.65)
+    elif phase == "error":
+        # Cartoon smoke puffs rising out of flask!
+        s_off = (frame % 4) * 3
+        draw_smoke_puff(img, draw, p, fx + 6, fy - 8 - s_off, 4)
+        draw_smoke_puff(img, draw, p, fx + 3 + (frame % 2), fy - 16 - (s_off // 2), 5)
 
-    # Bunsen Burner with flickering blue flame underneath tripod!
+    # Bunsen Burner
     bx = fx + 5
     rect(draw, bx - 1, bench_y + 10, 5, 2, ink)
     rect(draw, bx, bench_y + 10, 3, 1, p["metal"])
     rect(draw, bx + 1, bench_y + 7, 1, 3, p["metal_hi"])
-    flame_h = 3 if (frame % 2 == 0) else 4
-    if phase == "proud":
-        flame_h = 2  # Low simmer when batch is done!
+    if phase == "work":
+        flame_h = 4 if (frame % 2 == 0) else 5  # roaring flame!
+    elif phase == "think":
+        flame_h = 2 if (frame % 4 < 2) else 3   # gentle simmer
+    elif phase == "done":
+        flame_h = 2
+    else:  # error or canceled -> flame off!
+        flame_h = 0
     for dy in range(flame_h):
         px(img, bx + 1, bench_y + 6 - dy, p["flame_in"] if dy == 0 else p["flame_out"])
     if flame_h >= 3:
@@ -506,116 +669,133 @@ def draw_left_lab_gear(img, draw, p, base_x, bench_y, frame, phase):
 
 
 # ---------------------------------------------------------------------------
-# Jesse Pinkman Pixel Sprite (Right side, strictly inside x=394..426)
+# Jesse Pinkman Pixel Sprite (Right side, x=392..424)
 # ---------------------------------------------------------------------------
 def draw_jesse(img, draw, p, x, bench_y, frame, phase):
-    """
-    Compact Breaking Bad pixel-art Jesse Pinkman (~33px tall).
-    """
     ink = p["ink"]
     if phase == "work":
         bob = 1 if (frame % 4) in (0, 3) else 0
+    elif phase == "done":
+        bob = -2 if (frame % 4) in (1, 2) else 0
+    elif phase == "error":
+        bob = -1 if (frame % 2 == 0) else 0
     else:
-        # Excited victory bounce! ("YEAH SCIENCE!")
-        bob = -2 if ((frame - 32) % 4) in (1, 2) else 0
+        bob = 0
 
     hy = bench_y - 33 + bob
-    by = bench_y - 16 + (bob if phase == "proud" else 0)
+    by = bench_y - 16 + (bob if phase == "done" else 0)
 
-    # --- Torso (Yellow Hazmat Hoodie) ---
+    # Torso
     rect(draw, x - 7, by, 14, bench_y - by, ink)
     rect(draw, x - 6, by + 1, 12, max(1, bench_y - by - 1), p["hazmat"])
     rect(draw, x - 6, by + 1, 3, max(1, bench_y - by - 1), p["hazmat_hi"])
     rect(draw, x + 3, by + 2, 3, max(1, bench_y - by - 2), p["hazmat_lo"])
-    # Open white/dark undershirt V-neck
-    rect(draw, x - 2, by + 1, 4, 4, p["ink"])
+    rect(draw, x - 2, by + 1, 4, 4, ink)
     rect(draw, x - 1, by + 1, 2, 3, p["white"] if not p["ambient_glow"] else p["metal_lo"])
     draw.line([(x, by + 5), (x, bench_y - 1)], fill=p["hazmat_lo"])
 
-    # --- Head + Rounded Knit Beanie ---
-    # Rounded knit beanie cap (top 6px)
+    # Rounded Beanie
     rect(draw, x - 4, hy, 8, 1, ink)
     rect(draw, x - 5, hy + 1, 10, 1, ink)
     rect(draw, x - 6, hy + 2, 12, 5, ink)
     rect(draw, x - 4, hy + 1, 8, 1, p["beanie"])
     rect(draw, x - 5, hy + 2, 10, 4, p["beanie"])
     rect(draw, x - 4, hy + 2, 4, 2, p["beanie_hi"])
-    # Beanie ribbed brim
     rect(draw, x - 6, hy + 4, 12, 3, ink)
     rect(draw, x - 5, hy + 5, 10, 1, p["beanie_lo"])
     for rx in range(x - 4, x + 5, 2):
         px(img, rx, hy + 5, p["beanie_hi"])
 
-    # Rounded face below beanie
+    # Rounded Face
     rect(draw, x - 6, hy + 7, 12, 8, ink)
     rect(draw, x - 5, hy + 15, 10, 1, ink)
     rect(draw, x - 5, hy + 7, 10, 7, p["skin"])
     rect(draw, x - 4, hy + 14, 8, 1, p["skin"])
     rect(draw, x + 3, hy + 7, 2, 7, p["skin_lo"])
-    # Ears
     px(img, x - 6, hy + 10, p["skin"])
     px(img, x + 5, hy + 10, p["skin_lo"])
-    # Light chin stubble
     draw.line([(x - 3, hy + 14), (x + 2, hy + 14)], fill=p["skin_lo"])
 
-    # Expressive oval white eyes (3x3)
+    # Expressive Oval Eyes
     rect(draw, x - 4, hy + 8, 3, 3, p["white"])
     rect(draw, x + 1, hy + 8, 3, 3, p["white"])
-    # Tiny dot pupils
+
     if phase == "work":
-        # Looking right at his bubbling green flasks!
         px(img, x - 2, hy + 9, ink)
         px(img, x + 3, hy + 9, ink)
-        # Determined / slightly frantic open mouth
         rect(draw, x - 2, hy + 12, 4, 2, ink)
         px(img, x - 1, hy + 12, p["white"])
         px(img, x, hy + 12, p["white"])
-    else:
-        # Looking forward/left at the giant pile of crystals with HUGE triumphant grin!
+    elif phase == "think":
+        # Looking up/right checking the pressure gauge!
+        px(img, x - 2, hy + 8, ink)
+        px(img, x + 3, hy + 8, ink)
+        draw.line([(x - 2, hy + 12), (x + 1, hy + 12)], fill=ink)
+    elif phase == "error":
+        # Panicked wide eyes + shocked "O" mouth!
+        px(img, x - 3, hy + 9, ink)
+        px(img, x + 2, hy + 9, ink)
+        rect(draw, x - 2, hy + 12, 4, 3, ink)
+        rect(draw, x - 1, hy + 13, 2, 1, (220, 96, 96))
+    elif phase == "done":
         px(img, x - 3, hy + 9, ink)
         px(img, x + 2, hy + 9, ink)
         rect(draw, x - 3, hy + 12, 6, 3, ink)
         rect(draw, x - 2, hy + 12, 4, 1, p["white"])
         rect(draw, x - 2, hy + 13, 4, 1, (220, 96, 96))
+    else:
+        px(img, x - 3, hy + 9, ink)
+        px(img, x + 2, hy + 9, ink)
+        draw.line([(x - 1, hy + 12), (x + 1, hy + 12)], fill=ink)
 
-    # --- Arms & Action ---
+    # Arms & Action
     if phase == "work":
         stir = frame % 4
-        # Left arm stabilizing bench
         rect(draw, x - 9, by + 4, 3, 8, ink)
         rect(draw, x - 8, by + 5, 1, 6, p["hazmat_hi"])
         rect(draw, x - 9, by + 11, 4, 3, ink)
         rect(draw, x - 8, by + 12, 2, 1, p["glove_jesse"])
-        # Right arm reaching right to stir/shake glowing acid-green flask!
         ay = by + 4 + (1 if stir in (1, 2) else 0)
         rect(draw, x + 6, ay, 7, 4, ink)
         rect(draw, x + 6, ay + 1, 6, 2, p["hazmat"])
         rect(draw, x + 12, ay, 4, 4, ink)
         rect(draw, x + 13, ay + 1, 2, 2, p["glove_jesse_hi"])
-        # Stirring rod moving back & forth!
         rod_x = x + 15 + (1 if stir in (1, 2) else 0)
         draw.line([(rod_x, ay + 2), (rod_x + 2, bench_y + 4)], fill=p["glass_hi"])
-    else:
-        # TRIUMPHANT POSE: BOTH ARMS THROWN UP IN VICTORY ("YEAH SCIENCE!")
-        # Left arm raised pumping fist!
+    elif phase == "think":
+        # Scratching head / watching gauge calmly
+        rect(draw, x - 9, by + 4, 3, 9, ink)
+        rect(draw, x - 8, by + 5, 1, 7, p["hazmat_hi"])
+        rect(draw, x + 6, by + 1, 4, 7, ink)
+        rect(draw, x + 7, by + 2, 2, 5, p["hazmat"])
+        rect(draw, x + 5, by - 2, 4, 3, ink)
+        rect(draw, x + 6, by - 1, 2, 1, p["glove_jesse_hi"])
+    elif phase == "error":
+        # Hands up near beanie in panic!
+        rect(draw, x - 10, by - 2, 4, 7, ink)
+        rect(draw, x - 9, by - 1, 2, 5, p["hazmat_hi"])
+        rect(draw, x - 9, by - 5, 4, 3, ink)
+        rect(draw, x - 8, by - 4, 2, 1, p["glove_jesse_hi"])
+        rect(draw, x + 6, by - 2, 4, 7, ink)
+        rect(draw, x + 7, by - 1, 2, 5, p["hazmat"])
+        rect(draw, x + 5, by - 5, 4, 3, ink)
+        rect(draw, x + 6, by - 4, 2, 1, p["glove_jesse_hi"])
+    elif phase == "done":
         rect(draw, x - 11, by - 4, 5, 8, ink)
         rect(draw, x - 10, by - 3, 3, 6, p["hazmat_hi"])
         rect(draw, x - 11, by - 7, 4, 4, ink)
         rect(draw, x - 10, by - 6, 2, 2, p["glove_jesse_hi"])
-        # Right arm raised holding up a glowing portal-green mini flask!
         rect(draw, x + 6, by - 4, 5, 8, ink)
         rect(draw, x + 7, by - 3, 3, 6, p["hazmat"])
         rect(draw, x + 7, by - 7, 4, 4, ink)
         rect(draw, x + 8, by - 6, 2, 2, p["glove_jesse_hi"])
-        # Glowing green celebratory flask held high!
         fx = x + 9
         fy = by - 13
         rect(draw, fx, fy, 5, 6, ink)
         rect(draw, fx + 1, fy + 1, 3, 4, p["glass"])
         rect(draw, fx + 1, fy + 3, 3, 2, p["green_mid"])
         px(img, fx + 2, fy + 3, p["green_hi"])
-        # Victory sparkles & cute pixel "!" celebration emote bubble above Jesse!
-        sp = (frame - 32) % 4
+        sp = frame % 4
         if sp in (0, 2):
             draw_sparkle(img, x - 12, hy + 2, p["gold"], size=1, phase=1)
         if sp in (1, 3):
@@ -625,79 +805,88 @@ def draw_jesse(img, draw, p, x, bench_y, frame, phase):
         rect(draw, x - 3, ey + 1, 7, 6, p["white"])
         px(img, x, ey + 8, ink)
         px(img, x, ey + 7, p["white"])
-        # Golden victory star/exclamation inside bubble!
         px(img, x - 1, ey + 2, p["gold"])
         px(img, x - 1, ey + 3, p["gold"])
         px(img, x - 1, ey + 5, p["gold"])
         px(img, x + 1, ey + 2, p["green_dark"])
         px(img, x + 1, ey + 3, p["green_mid"])
         px(img, x + 1, ey + 5, p["green_dark"])
+    else:  # canceled
+        rect(draw, x - 9, by + 4, 3, 9, ink)
+        rect(draw, x - 8, by + 5, 1, 7, p["hazmat_hi"])
+        rect(draw, x + 6, by + 4, 3, 9, ink)
+        rect(draw, x + 7, by + 5, 1, 7, p["hazmat_lo"])
 
 
 # ---------------------------------------------------------------------------
-# Right Lab Equipment (Bubbling Acid-Green Flasks, Twisted Tube, Gauge, Rack)
-# Strictly inside x=424..458
+# Right Lab Equipment (x=424..456)
 # ---------------------------------------------------------------------------
 def draw_right_lab_gear(img, draw, p, base_x, bench_y, frame, phase):
     ink = p["ink"]
-    # Big Bubbling Neon Acid-Green Erlenmeyer Flask (x = base_x + 2)
     fx = base_x + 2
     fy = bench_y - 2
-    if p["ambient_glow"]:
-        draw_soft_glow(img, fx + 7, fy + 6, 16, p["green_mid"], 0.24)
-    # Conical Erlenmeyer outline
+    if p["ambient_glow"] and phase != "canceled":
+        gcol = p["err"] if phase == "error" else p["green_mid"]
+        draw_soft_glow(img, fx + 7, fy + 6, 16, gcol, 0.25 if phase == "work" else 0.16)
     rect(draw, fx + 4, fy - 5, 5, 6, ink)
     rect(draw, fx + 5, fy - 4, 3, 5, p["glass"])
     for row in range(10):
         half = 2 + row // 2
         cx = fx + 6
         draw.line([(cx - half - 1, fy + row), (cx + half + 1, fy + row)], fill=ink)
-        col = p["green_mid"] if row >= 3 else p["glass"]
+        liq = p["smoke"] if phase == "error" else p["green_mid"]
+        col = liq if row >= 3 else p["glass"]
         draw.line([(cx - half, fy + row), (cx + half, fy + row)], fill=col)
     draw.line([(fx, fy + 10), (fx + 12, fy + 10)], fill=ink)
-    # Green surface highlight & meniscus wobble
-    men_y = fy + 3 + (1 if (frame % 4) == 2 and phase == "work" else 0)
-    draw.line([(fx + 3, men_y), (fx + 9, men_y)], fill=p["green_hi"])
+    men_y = fy + 3 + (1 if (frame % 2 == 0) and phase == "work" else 0)
+    draw.line([(fx + 3, men_y), (fx + 9, men_y)], fill=p["smoke_hi"] if phase == "error" else p["green_hi"])
     px(img, fx + 3, fy + 5, p["glass_hi"])
-    # Rising neon green bubbles inside & floating out top!
-    b1 = (frame % 4)
-    px(img, fx + 6, fy + 8 - b1, p["green_spark"])
-    px(img, fx + 8, fy + 9 - ((b1 + 2) % 4), p["green_hi"])
-    # Bubbles floating above Erlenmeyer mouth
-    fb = (frame % 6)
-    px(img, fx + 6 + (fb % 2), fy - 7 - fb * 2, p["green_hi"])
-    if phase == "work":
-        px(img, fx + 5, fy - 9 - ((fb + 3) % 6) * 2, p["green_spark"])
 
-    # Twisted Glass Distillation Coil & Pressure Gauge Stand (x = base_x + 17)
+    if phase in ("work", "think", "done"):
+        b1 = frame % 4
+        px(img, fx + 6, fy + 8 - b1, p["green_spark"])
+        px(img, fx + 8, fy + 9 - ((b1 + 2) % 4), p["green_hi"])
+        fb = frame % 6
+        px(img, fx + 6 + (fb % 2), fy - 7 - fb * 2, p["green_hi"])
+        if phase == "work":
+            px(img, fx + 5, fy - 9 - ((fb + 3) % 6) * 2, p["green_spark"])
+    elif phase == "error":
+        s_off = (frame % 4) * 3
+        draw_smoke_puff(img, draw, p, fx + 6, fy - 9 - s_off, 4)
+        draw_smoke_puff(img, draw, p, fx + 9, fy - 17 - (s_off // 2), 5)
+
     gx = base_x + 18
-    # Stand rod
     rect(draw, gx + 6, bench_y - 30, 2, 38, ink)
     draw.line([(gx + 6, bench_y - 30), (gx + 6, bench_y + 7)], fill=p["metal"])
-    # Pressure gauge dial at top!
     rect(draw, gx + 2, bench_y - 34, 9, 9, ink)
     rect(draw, gx + 3, bench_y - 33, 7, 7, p["white"])
     px(img, gx + 6, bench_y - 30, ink)
-    # Animated gauge needle!
-    needle_dirs = [(-2, -2), (0, -2), (2, -2), (2, 0)]
-    ndx, ndy = needle_dirs[frame % 4] if phase == "work" else (2, -2)
+    if phase == "work":
+        needle_dirs = [(-2, -2), (0, -2), (2, -2), (2, 0)]
+        ndx, ndy = needle_dirs[frame % 4]
+    elif phase == "error":
+        ndx, ndy = (2, 2) if (frame % 2 == 0) else (2, 0)
+    elif phase == "think":
+        ndx, ndy = (0, -2) if (frame % 4 < 2) else (-1, -2)
+    elif phase == "done":
+        ndx, ndy = (2, -2)
+    else:
+        ndx, ndy = (-2, 1)
     draw.line([(gx + 6, bench_y - 30), (gx + 6 + ndx, bench_y - 30 + ndy)], fill=(220, 52, 52))
 
-    # Twisted spiral glass tube with glowing acid-green pulses flowing down!
     for i in range(6):
         ty = bench_y - 22 + i * 3
         tx = gx + (0 if i % 2 == 0 else 2)
-        pulse = ((i - frame) % 3 == 0)
+        pulse = (phase == "work") and ((i - frame) % 3 == 0)
         rect(draw, tx, ty, 5, 2, ink)
-        draw.line([(tx + 1, ty), (tx + 3, ty)], fill=p["green_spark"] if pulse else p["green_mid"])
+        tcol = p["smoke"] if phase == "error" else (p["green_spark"] if pulse else p["green_mid"])
+        draw.line([(tx + 1, ty), (tx + 3, ty)], fill=tcol)
 
-    # Wooden Test Tube Rack on far right (x = base_x + 16, y = bench_y + 4)
     rx = base_x + 15
     ry = bench_y + 2
     rect(draw, rx, ry + 7, 15, 5, ink)
     rect(draw, rx + 1, ry + 8, 13, 3, p["wood"])
     draw.line([(rx + 1, ry + 10), (rx + 13, ry + 10)], fill=p["wood_lo"])
-    # 3 glowing test tubes
     for idx, tcol in enumerate([p["green_mid"], p["blue_mid"], p["green_hi"]]):
         tx = rx + 2 + idx * 4
         rect(draw, tx, ry, 3, 9, ink)
@@ -709,11 +898,8 @@ def draw_right_lab_gear(img, draw, p, base_x, bench_y, frame, phase):
 
 # ---------------------------------------------------------------------------
 # Center Workbench: Growing Heisenberg Blue Crystal Trays + Specimen Jar
-# Strictly centered at x = 166..314, y = bench_y - 16 .. bench_y + 15
 # ---------------------------------------------------------------------------
-# Pre-authored crystal shard layouts (relative to tray left-top) unlocked progressively!
 LEFT_TRAY_SHARDS = [
-    # (dx, dy, width, height, stage_required)
     (12, 7, 5, 4, 1),
     (28, 8, 4, 3, 1),
     (20, 6, 6, 5, 2),
@@ -725,9 +911,9 @@ LEFT_TRAY_SHARDS = [
     (25, 3, 7, 8, 5),
     (11, 5, 5, 6, 6),
     (36, 4, 6, 7, 6),
-    (21, 1, 8, 9, 7),  # tall proud crystal peak!
+    (21, 1, 8, 9, 7),
     (30, 2, 7, 9, 7),
-    (15, 2, 6, 8, 8),  # overflowing batch!
+    (15, 2, 6, 8, 8),
     (40, 3, 6, 7, 8),
     (6, 6, 5, 5, 8),
 ]
@@ -749,7 +935,6 @@ RIGHT_TRAY_SHARDS = [
 ]
 
 LOOSE_CHUNKS = [
-    # (x_offset_from_center, y_offset_from_bench, stage_required)
     (-16, 12, 3),
     (18, 13, 4),
     (-22, 15, 6),
@@ -760,14 +945,11 @@ LOOSE_CHUNKS = [
 
 
 def draw_crystal_shard(img, draw, p, x, y, w, h):
-    """Draw a jagged faceted pixel-art Heisenberg blue crystal chunk."""
     ink = p["ink"]
-    # Pointed top polygon / pixel pyramid
     for row in range(h):
         frac = (row + 1) / max(1, h)
         cur_w = max(2, int(round(w * (0.35 + 0.65 * frac))))
         lx = x + (w - cur_w) // 2
-        # Left/right dark outline
         px(img, lx - 1, y + row, ink)
         px(img, lx + cur_w, y + row, ink)
         for col_i in range(cur_w):
@@ -782,83 +964,57 @@ def draw_crystal_shard(img, draw, p, x, y, w, h):
             else:
                 c = p["blue_mid"]
             px(img, lx + col_i, y + row, c)
-    # Top tip outline
     px(img, x + w // 2, y - 1, ink)
 
 
 def draw_tray(img, draw, p, tx, ty, tw, shards, stage, frame, phase):
     ink = p["ink"]
-    # Ambient crystal glow under tray in Dark mode
     if p["ambient_glow"] and stage >= 2:
         draw_soft_glow(img, tx + tw // 2, ty + 4, 14 + stage * 2, p["blue_mid"], 0.10 + stage * 0.02)
 
-    # Stainless steel tray back rim & interior
     rect(draw, tx + 2, ty, tw - 4, 1, ink)
     rect(draw, tx + 1, ty + 1, tw - 2, 11, ink)
     rect(draw, tx, ty + 3, tw, 9, ink)
     rect(draw, tx + 2, ty + 1, tw - 4, 9, p["metal_lo"])
     rect(draw, tx + 3, ty + 2, tw - 6, 7, p["metal"])
-    # Inner bottom floor highlight
     rect(draw, tx + 4, ty + 7, tw - 8, 2, p["metal_hi"])
 
-    # Draw all crystals up to current growth stage!
     for idx, (dx, dy, cw, ch, req) in enumerate(shards):
         if stage >= req:
-            # Slight pop-in scale on the exact stage it first appears
             draw_crystal_shard(img, draw, p, tx + dx, ty + dy - ch + 3, cw, ch)
-            # Sparkle burst right when a new crystal grows, or continuous twinkling in proud phase!
             if phase == "work" and stage == req and (frame % 4) in (0, 1):
                 draw_sparkle(img, tx + dx + cw // 2, ty + dy - ch + 1, p["blue_spark"], size=1, phase=1)
-            elif phase == "proud" and ((frame + idx * 3) % 7 == 0):
+            elif phase == "done" and ((frame + idx * 3) % 6 == 0):
                 draw_sparkle(img, tx + dx + cw // 2, ty + dy - ch + 1, p["blue_spark"], size=1, phase=(frame + idx) % 2)
 
-    # Front lip rim of tray (overlaps base of crystals for crisp 3D depth!)
     rect(draw, tx + 1, ty + 10, tw - 2, 3, ink)
     rect(draw, tx + 2, ty + 10, tw - 4, 1, p["metal_hi"])
     rect(draw, tx + 2, ty + 11, tw - 4, 1, p["metal_lo"])
 
 
-def draw_center_crystals(img, draw, p, bench_y, frame, phase):
-    """Draw the two baking trays + glass specimen jar + loose shards in the center."""
-    cx = W // 2  # 240
-    # Determine crystal growth stage (1..8)
-    if phase == "work":
-        stage = min(8, 1 + frame // 4)
-    elif frame < 46:
-        stage = 8  # Full overflowing batch during triumphant celebration!
-    else:
-        # Smooth shimmer transition frames 46..47 back to stage 2/1
-        stage = 4 if frame == 46 else 2
-
-    # Left Stainless-Steel Baking Tray (x = 166..220)
+def draw_center_crystals(img, draw, p, bench_y, stage, frame, phase):
+    cx = W // 2
     draw_tray(img, draw, p, cx - 74, bench_y + 2, 54, LEFT_TRAY_SHARDS, stage, frame, phase)
-
-    # Right Stainless-Steel Baking Tray (x = 262..314)
     draw_tray(img, draw, p, cx + 22, bench_y + 3, 52, RIGHT_TRAY_SHARDS, stage, frame, phase)
 
-    # Center Clear Glass Specimen Jar (x = 231..249, y = bench_y - 13 .. bench_y + 11)
     jx = cx - 9
     jy = bench_y - 12
     ink = p["ink"]
-    if p["ambient_glow"]:
+    if p["ambient_glow"] and stage >= 1:
         draw_soft_glow(img, cx, bench_y, 12 + stage, p["blue_mid"], 0.10 + stage * 0.018)
-    # Metal screw lid
     rect(draw, jx + 3, jy, 12, 4, ink)
     rect(draw, jx + 4, jy + 1, 10, 2, p["metal_hi"])
     draw.line([(jx + 4, jy + 2), (jx + 13, jy + 2)], fill=p["metal_lo"])
-    # Glass jar body
     rect(draw, jx + 1, jy + 4, 16, 20, ink)
     rect(draw, jx + 2, jy + 5, 14, 18, p["glass_edge"])
     rect(draw, jx + 3, jy + 5, 12, 18, p["glass"])
-    # Fill level of blue crystals inside jar grows from 2px (stage 1) to 16px (stage 8)!
     fill_h = min(16, stage * 2)
     fill_top = jy + 23 - fill_h
     for ry in range(fill_top, jy + 23):
         for rx in range(jx + 3, jx + 15):
-            # Faceted crystal mosaic pattern inside jar
             hval = (rx * 7 + ry * 13) % 5
             if ry == fill_top and (rx % 3 == 0):
-                c = p["glass"]  # jagged top surface!
+                c = p["glass"]
             elif hval == 0:
                 c = p["blue_hi"]
             elif hval == 1:
@@ -868,15 +1024,12 @@ def draw_center_crystals(img, draw, p, bench_y, frame, phase):
             else:
                 c = p["blue_mid"]
             px(img, rx, ry, c)
-    # Vertical glass specular highlight bar on left side of jar
     draw.line([(jx + 4, jy + 6), (jx + 4, jy + 21)], fill=p["glass_hi"])
     px(img, jx + 5, jy + 7, p["glass_hi"])
-    # Twinkle on full jar during celebration
-    if phase == "proud" and (frame % 4) in (0, 1):
+    if phase == "done" and (frame % 4) in (0, 1):
         draw_sparkle(img, jx + 10, jy + 8, p["blue_spark"], size=1, phase=(frame % 2))
 
-    # Scattered loose blue crystal chunks on bench around the jar
-    for idx, (ox, oy, req) in enumerate(LOOSE_CHUNKS):
+    for ox, oy, req in LOOSE_CHUNKS:
         if stage >= req:
             lx = cx + ox
             ly = bench_y + oy
@@ -885,7 +1038,6 @@ def draw_center_crystals(img, draw, p, bench_y, frame, phase):
             px(img, lx + 1, ly + 1, p["blue_mid"])
             px(img, lx, ly, p["blue_spark"])
 
-    # Gentle rising crystal-synthesis shimmer particles while working!
     if phase == "work":
         for p_idx, px_off in enumerate([-56, -34, 0, 38, 60]):
             rise = (frame * 2 + p_idx * 5) % 14
@@ -898,77 +1050,111 @@ def draw_center_crystals(img, draw, p, bench_y, frame, phase):
 # ---------------------------------------------------------------------------
 # Full Frame Renderer
 # ---------------------------------------------------------------------------
-def render_frame(mode, frame, bench_y, is_home=False):
+def render_state_frame(mode, phase, stage, pct, frame, bench_y=214, is_home=False):
     p = PALETTES[mode]
     img = Image.new("RGB", (W, H), p["wall"])
     draw = ImageDraw.Draw(img)
 
-    phase = "work" if frame < 32 else "proud"
-
-    # 1. Room + seamless continuous workbench
     draw_room_and_bench(img, draw, p, bench_y, is_home=is_home)
-
-    # 2. Characters standing BEHIND the bench (so bench front overlaps their lower legs cleanly)
-    # Walt centered at x=72 (occupies x=56..88, well left of x=102 text edge!)
     draw_walt(img, draw, p, 72, bench_y, frame, phase)
-    # Jesse centered at x=408 (occupies x=392..424, well right of x=378 text edge!)
     draw_jesse(img, draw, p, 408, bench_y, frame, phase)
-
-    # 3. Lab gear ON the workbench flanking the characters
-    # Left gear: x=24..54
     draw_left_lab_gear(img, draw, p, 24, bench_y, frame, phase)
-    # Right gear: x=424..456
     draw_right_lab_gear(img, draw, p, 424, bench_y, frame, phase)
-
-    # 4. Center workbench finished blue crystal trays + growing glass jar
-    draw_center_crystals(img, draw, p, bench_y, frame, phase)
-
+    draw_center_crystals(img, draw, p, bench_y, stage, frame, phase)
+    draw_purity_bar(img, draw, p, bench_y, phase, pct, frame)
     return img
 
 
-def render_all():
-    configs = [
-        ("chat-dark.webp", "dark", 214, False),
-        ("chat-light.webp", "light", 214, False),
-        ("home-dark.webp", "dark", 128, True),
-        ("home-light.webp", "light", 128, True),
-    ]
-    for filename, mode, bench_y, is_home in configs:
-        frames = [render_frame(mode, f, bench_y, is_home=is_home) for f in range(NUM_FRAMES)]
-        out_path = ASSETS_DIR / filename
-        frames[0].save(
-            out_path,
-            format="WEBP",
-            save_all=True,
-            append_images=frames[1:],
-            duration=FRAME_MS,
-            loop=0,
-            lossless=True,
-            method=4,
-        )
-        sz_kb = os.path.getsize(out_path) / 1024.0
-        print(f"Saved assets/{filename}: {W}x{H}, {NUM_FRAMES} frames, {sz_kb:.1f} KiB")
+def save_webp(path, frames, duration_ms):
+    frames[0].save(
+        path,
+        format="WEBP",
+        save_all=True,
+        append_images=frames[1:],
+        duration=duration_ms,
+        loop=0,
+        lossless=True,
+        method=4,
+    )
+    return os.path.getsize(path) / 1024.0
 
-        # Also export crisp 2x nearest-neighbor animated previews for GitHub README
-        if filename.startswith("chat-"):
-            prev_frames = [
-                fr.resize((W * 2, H * 2), Image.Resampling.NEAREST)
-                for fr in frames
+
+def render_all(out_assets_dir=ASSETS_DIR, out_previews_dir=PREVIEWS_DIR, make_previews=True):
+    out_assets_dir = Path(out_assets_dir)
+    out_assets_dir.mkdir(parents=True, exist_ok=True)
+    total_kb = 0.0
+
+    # Dedicated state animations for hooks.json real-time state sync!
+    # Tiers 1..4 represent real progress (step count) during Think & Work!
+    state_specs = [
+        # (suffix, phase, stage, pct, n_frames, duration_ms)
+        ("think-1", "think", 1, 20, 8, 280),
+        ("think-2", "think", 3, 45, 8, 280),
+        ("think-3", "think", 5, 70, 8, 280),
+        ("think-4", "think", 7, 90, 8, 280),
+        ("work-1", "work", 2, 30, 8, 200),
+        ("work-2", "work", 4, 55, 8, 200),
+        ("work-3", "work", 6, 80, 8, 200),
+        ("work-4", "work", 7, 95, 8, 200),
+        ("error", "error", 3, 35, 8, 220),
+        ("canceled", "canceled", 2, 25, 4, 500),
+        ("done", "done", 8, 100, 12, 240),
+    ]
+
+    for mode in ("dark", "light"):
+        for suffix, phase, stage, pct, nf, dur in state_specs:
+            frames = [
+                render_state_frame(mode, phase, stage, pct, f, bench_y=214, is_home=False)
+                for f in range(nf)
             ]
-            prev_name = f"preview-{mode}.webp"
-            prev_path = PREVIEWS_DIR / prev_name
-            prev_frames[0].save(
-                prev_path,
-                format="WEBP",
-                save_all=True,
-                append_images=prev_frames[1:],
-                duration=FRAME_MS,
-                loop=0,
-                lossless=True,
-                method=4,
-            )
-            psz_kb = os.path.getsize(prev_path) / 1024.0
-            print(f"Saved previews/{prev_name}: {W*2}x{H*2}, {NUM_FRAMES} frames, {psz_kb:.1f} KiB")
+            fp = out_assets_dir / f"chat-{mode}-{suffix}.webp"
+            kb = save_webp(fp, frames, dur)
+            total_kb += kb
+
+        # Full story loop for Home (elevated bench_y=128) & fallback chat-{mode}.webp
+        home_frames = []
+        story_frames = []
+        for f in range(48):
+            if f < 8:
+                ph, st, pc = "think", 1, 20
+            elif f < 32:
+                ph = "work"
+                st = min(7, 2 + (f - 8) // 4)
+                pc = min(95, 30 + (f - 8) * 3)
+            elif f < 46:
+                ph, st, pc = "done", 8, 100
+            else:
+                ph, st, pc = "think", 2, 20
+            home_frames.append(render_state_frame(mode, ph, st, pc, f, bench_y=128, is_home=True))
+            story_frames.append(render_state_frame(mode, ph, st, pc, f, bench_y=214, is_home=False))
+
+        total_kb += save_webp(out_assets_dir / f"home-{mode}.webp", home_frames, 240)
+        total_kb += save_webp(out_assets_dir / f"chat-{mode}.webp", story_frames, 240)
+
+        if make_previews and out_previews_dir:
+            out_previews_dir = Path(out_previews_dir)
+            out_previews_dir.mkdir(parents=True, exist_ok=True)
+            prev_frames = [fr.resize((W * 2, H * 2), Image.Resampling.NEAREST) for fr in story_frames]
+            save_webp(out_previews_dir / f"preview-{mode}.webp", prev_frames, 240)
+
+            # Export crisp 2x cropped animated workbench strips for every hook state!
+            showcase_states = [
+                ("think", "think", 2, 45, 8, 280),
+                ("work", "work", 5, 80, 8, 200),
+                ("error", "error", 3, 35, 8, 220),
+                ("canceled", "canceled", 2, 25, 4, 500),
+                ("done", "done", 8, 100, 12, 240),
+            ]
+            for sname, ph, st, pc, nf, dur in showcase_states:
+                s_frames = [
+                    render_state_frame(mode, ph, st, pc, f, bench_y=214, is_home=False)
+                    .crop((0, 162, W, 248))
+                    .resize((W * 2, 86 * 2), Image.Resampling.NEAREST)
+                    for f in range(nf)
+                ]
+                save_webp(out_previews_dir / f"state-{sname}-{mode}.webp", s_frames, dur)
+
+    print(f"Rendered all states for dark & light! Total assets size: {total_kb:.1f} KiB")
 
 
 if __name__ == "__main__":
